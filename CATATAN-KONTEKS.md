@@ -123,6 +123,11 @@ Dashboard memanggil Worker             --> halaman Google Ads / Meta Ads
   (tidak di git) — ganti kode itu untuk mematikan link lama. Tampilan race di
   `race.html` disalin dari `pgDealer` di `kerja.html`; ubah keduanya bersamaan.
 
+- **Stok retur Jogja Drop Off** (30 Nov 2026): di Personal Admin, form BARANG RETUR MASUK
+  punya pilihan "Jogja Drop Off" untuk stok yang sudah di Jogja tanpa nomor order
+  (isi produk + jumlah). Nilai per unit disalin dari catatan masuk terakhir produk
+  yang sama. Catatannya bertanda `sumber: "jogja"`, no_order `JOGJA-xxxxx`.
+
 ## 4. Pindah Mac (30 Okt 2026)
 
 - Skrip bantu: `pindah-1-di-mac-lama.sh`, `pindah-2-di-mac-baru.sh`.

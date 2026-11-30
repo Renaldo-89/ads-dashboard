@@ -468,6 +468,10 @@
   /* di layar lebar kalimatnya jangan menabrak tombol simpan */
   @media (min-width:621px) { .smg-kata { padding-right:170px; } }
 
+  .stok-sumber { display:inline-flex; gap:4px; padding:3px; margin:2px 0 12px; border-radius:999px; background:var(--line-2); }
+  .stok-sumber button { border:0; background:none; font:inherit; font-size:11.5px; font-weight:700; color:var(--muted);
+    padding:5px 12px; border-radius:999px; cursor:pointer; }
+  .stok-sumber button.on { background:var(--panel); color:var(--violet); box-shadow:var(--bayang); }
   /* ---------- race dealer ---------- */
   .rc-arena { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap;
     padding:18px 22px; border-radius:16px; margin-bottom:16px; color:#fff;
@@ -2948,7 +2952,7 @@
       const a = agg(rowsOf(id)); return { id, P, st:d.status, ...a }; });
     const max = Math.max.apply(null, arr.map(x=>x.spend).concat([1]));
     let html = arr.sort((a,b)=>b.spend-a.spend).map(x=>{
-      if (x.st!=='ok') return li(x.P, x.P.nama, 'Belum terhubung — otorisasi di Windsor', '', '', 0);
+      if (x.st!=='ok') return li(x.P, x.P.nama, 'Belum terhubung — sumber datanya belum ada', '', '', 0);
       const cpa = x.conversions>0?x.spend/x.conversions:0, ctr = x.impressions>0?x.clicks/x.impressions*100:0;
       return li(x.P, x.P.nama, fN(x.clicks)+' klik · CTR '+fP(ctr)+' · '+fN(x.conversions)+' konv',
         fC(x.spend), 'Biaya/konv. '+(cpa?fC(cpa):'—'), x.spend/max*100);
@@ -2979,7 +2983,7 @@
         <div class="panel"><div class="wrap sm"><canvas id="c-shop"></canvas></div></div>`;
     }
     const d = D.iklan[id] || { status:'off', rows:[] };
-    if (d.status!=='ok') return kosong(P, 'Setelah diotorisasi di Windsor, biaya, klik, konversi, dan kampanye '+P.nama+' otomatis muncul di sini dan ikut terhitung di Overview.');
+    if (d.status!=='ok') return kosong(P, 'Begitu sumber datanya tersambung (Google Sheet "Hiro Ads Data"), biaya, klik, konversi, dan kampanye '+P.nama+' otomatis muncul di sini dan ikut terhitung di Overview.');
     const baris = rowsOf(id);
     if (!baris.length) {
       const sebab = [];
@@ -3952,6 +3956,7 @@
   // dari Everpro lewat nomor resi.
   let stokPesan = null;        // { jenis:'ok'|'galat', teks }
   let stokPratinjau = null;    // hasil cek nomor order sebelum disimpan
+  let stokSumber = 'order';    // 'order' = dari pesanan retur, 'jogja' = Jogja Drop Off
 
   const bolehUang = () => AKU.peran === 'admin';
 
@@ -4102,8 +4107,32 @@
       </div>
     </div>` : '';
 
-    const formMasuk = `<form class="stok-kotak" data-form="cekorder">
-      <p class="k">BARANG RETUR MASUK</p>
+    // Daftar nama produk yang pernah masuk, untuk pilihan Jogja Drop Off.
+    const namaPernahMasuk = [...new Set(((D.stok && D.stok.masuk) || [])
+      .flatMap(x => produkFisik(x).map(p => String(p.nama || '').trim())).filter(Boolean))].sort();
+    const pilihSumber = `<div class="stok-sumber">
+        <button type="button" class="${stokSumber === 'order' ? 'on' : ''}" data-stok-sumber="order">Dari pesanan retur</button>
+        <button type="button" class="${stokSumber === 'jogja' ? 'on' : ''}" data-stok-sumber="jogja">Jogja Drop Off</button>
+      </div>`;
+    const formJogja = `<form class="stok-kotak" data-form="masukjogja">
+      <p class="k">BARANG RETUR MASUK</p>${pilihSumber}
+      <div class="baris">
+        <label>Produk
+          <input name="produk" list="daftar-produk-masuk" placeholder="pilih atau ketik nama produk" required>
+          <datalist id="daftar-produk-masuk">${namaPernahMasuk.map(n => `<option value="${esc(n)}">${esc(namaProdukRapi(n))}</option>`).join('')}</datalist></label>
+        <label>Jumlah<input type="number" name="jumlah" min="1" step="1" value="1" required></label>
+        <label>Tanggal masuk<input type="date" name="tgl" value="${hariIni()}" max="${hariIni()}" required></label>
+      </div>
+      <div class="baris">
+        <label>Catatan <span>opsional</span>
+          <input name="alasan" placeholder="mis. stok lama di gudang Jogja"></label>
+      </div>
+      <button type="submit">Catat stok Jogja Drop Off</button>
+      <p class="note" style="margin:9px 0 0">Untuk stok yang sudah ada di Jogja tanpa nomor order. Harga, HPP, dan GMV
+        per unit diambil dari catatan masuk terakhir produk yang sama, supaya laba saat dikirim ulang tetap terhitung.</p>
+    </form>`;
+    const formMasuk = stokSumber === 'jogja' ? formJogja : `<form class="stok-kotak" data-form="cekorder">
+      <p class="k">BARANG RETUR MASUK</p>${pilihSumber}
       <div class="baris">
         <label>Nomor order Globemerce
           <input name="no_order" inputmode="numeric" placeholder="2515557" required></label>
@@ -4124,7 +4153,7 @@
         <label>Tanggal kirim<input type="date" name="tgl" value="${hariIni()}" max="${hariIni()}" required></label>
         <label>Ambil dari stok retur<select name="batch" required>
           ${batchAda.length
-            ? batchAda.map(b => `<option value="${esc(b.masukId + '|' + b.nama)}">#${esc(b.no_order)}
+            ? batchAda.map(b => `<option value="${esc(b.masukId + '|' + b.nama)}">${/^JOGJA/.test(b.no_order) ? 'Jogja Drop Off' : '#' + esc(b.no_order)}
                 — ${esc(namaProdukRapi(b.nama))} — sisa ${b.sisa}</option>`).join('')
             : '<option value="">belum ada stok</option>'}
         </select></label>
@@ -4194,7 +4223,7 @@
           ${uang ? '<th class="num">Nilai</th>' : ''}<th>Dicatat</th><th></th></tr></thead>
         <tbody>${masuk.map(x => `<tr>
           <td class="tgl">${sd(x.tgl)}</td>
-          <td class="no">#${esc(x.no_order)}</td>
+          <td class="no">${x.sumber === 'jogja' ? '<span class="pill2" style="background:var(--toska-soft);color:var(--toska)">Jogja Drop Off</span>' : '#' + esc(x.no_order)}</td>
           <td>${produkFisik(x).map(p => esc(namaProdukRapi(p.nama))
             + ' <span style="color:var(--faint)">×' + fN(p.jumlah) + '</span>').join('<br>')}</td>
           <td class="num">${fN(produkFisik(x).reduce((a, p) => a + (Number(p.jumlah) || 0), 0))}</td>
@@ -4603,7 +4632,7 @@
   }
 
   // Daftar nama akun iklan yang benar-benar tersambung (mis. akun bisnis Meta
-  // milik pengguna), diambil dari data yang sudah ditarik Windsor.ai untuk
+  // milik pengguna), diambil dari data iklan (Google Sheet) untuk
   // platform itu — dipakai sebagai <datalist> supaya advertiser tinggal pilih,
   // tapi tetap bisa ketik nama akun lain kalau belum tersambung.
   function daftarAkunPlatform(platform) {
@@ -4968,7 +4997,7 @@
       .filter(x => !rk || (x.tgl >= rk.from && x.tgl <= rk.to))
       .filter(x => laporanPlatform === 'semua' || x.platform === laporanPlatform);
     // Daftar akun mengikuti periode + platform yang sedang dipilih.
-    // Selain akun yang sudah punya laporan, akun dari data platform (Windsor/Sheet) ikut
+    // Selain akun yang sudah punya laporan, akun dari data platform (Google Sheet) ikut
     // ditampilkan supaya akun yang belum pernah dilaporkan tetap bisa dipilih.
     const adaLap = new Set(dasar.map(x => String(x.akun || '').trim()).filter(Boolean));
     const semuaAkun = new Set(adaLap);
@@ -6205,6 +6234,15 @@
     const data = Object.fromEntries(new FormData(f).entries());
     const tombol = f.querySelector('button[type="submit"]');
 
+    if (jenis === 'masukjogja') {
+      if (tombol) { tombol.disabled = true; tombol.textContent = 'Menyimpan…'; }
+      const hasil = await kirimStok('masuk', { sumber: 'jogja', produk: data.produk, jumlah: data.jumlah,
+        tgl: data.tgl, alasan: data.alasan });
+      if (hasil) stokPesan = { jenis: 'ok', teks: fN(hasil.unit) + ' ' + namaProdukRapi((hasil.produk[0] || {}).nama || '')
+        + ' dicatat masuk sebagai stok Jogja Drop Off.' + (hasil.nilai_tebakan ? '' : ' Nilainya belum diketahui karena produk ini belum pernah masuk sebelumnya.') };
+      await muatStok();
+      return;
+    }
     if (jenis === 'cekorder') {
       if (tombol) { tombol.disabled = true; tombol.textContent = 'Mencari…'; }
       await cekOrder(String(data.no_order || '').replace(/\D/g, ''), data.tgl, data.alasan);
@@ -6397,6 +6435,8 @@
     if (c) { fCS = c.dataset.cs; render(); return; }
     const bb = e.target.closest('button[data-bonus-bulan]');
     if (bb) { bonusBulan = bb.dataset.bonusBulan; muatBonus(); render(); return; }
+    const ss = e.target.closest('button[data-stok-sumber]');
+    if (ss) { stokSumber = ss.dataset.stokSumber; stokPratinjau = null; render(); return; }
     const ck = e.target.closest('button[data-kirim]');
     if (ck) { fKirim = ck.dataset.kirim; render(); return; }
     const db = e.target.closest('button[data-dealer-bulan]');
