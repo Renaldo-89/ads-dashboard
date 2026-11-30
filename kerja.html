@@ -468,6 +468,17 @@
   /* di layar lebar kalimatnya jangan menabrak tombol simpan */
   @media (min-width:621px) { .smg-kata { padding-right:170px; } }
 
+  .stok-edit { border:0; background:none; cursor:pointer; color:var(--violet); font-size:14px; padding:2px 6px; margin-right:2px; }
+  .stok-ubah-baris td { background:var(--lembut); }
+  .stok-ubah { padding:6px 2px; text-align:left; }
+  .stok-ubah .baris { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:8px; }
+  .stok-ubah label { display:flex; flex-direction:column; gap:4px; font-size:11px; font-weight:700; color:var(--muted); flex:1 1 170px; }
+  .stok-ubah input, .stok-ubah select { font:inherit; font-size:13px; padding:8px 10px; border-radius:10px;
+    border:1px solid var(--line); background:var(--panel); color:var(--ink); }
+  .stok-ubah .stok-aksi { display:flex; gap:8px; justify-content:flex-end; }
+  .stok-ubah .stok-aksi button { font:inherit; font-size:12.5px; font-weight:700; padding:8px 14px; border-radius:10px; cursor:pointer;
+    border:1px solid var(--line); background:var(--panel); color:var(--ink-2); }
+  .stok-ubah .stok-aksi button[type=submit] { background:var(--grad); color:#fff; border:0; }
   .stok-sumber { display:inline-flex; gap:4px; padding:3px; margin:2px 0 12px; border-radius:999px; background:var(--line-2); }
   .stok-sumber button { border:0; background:none; font:inherit; font-size:11.5px; font-weight:700; color:var(--muted);
     padding:5px 12px; border-radius:999px; cursor:pointer; }
@@ -3956,7 +3967,8 @@
   // dari Everpro lewat nomor resi.
   let stokPesan = null;        // { jenis:'ok'|'galat', teks }
   let stokPratinjau = null;    // hasil cek nomor order sebelum disimpan
-  let stokSumber = 'order';    // 'order' = dari pesanan retur, 'jogja' = Jogja Drop Off
+  let stokSumber = 'order';
+  let stokUbah = null;         // id catatan barang keluar yang sedang diedit    // 'order' = dari pesanan retur, 'jogja' = Jogja Drop Off
 
   const bolehUang = () => AKU.peran === 'admin';
 
@@ -4198,6 +4210,29 @@
           <th></th></tr></thead>
         <tbody>${keluar.map(x => {
           const [c, s] = WARNA_STOK(x.kelompok);
+          if (stokUbah === x.id) return `<tr class="stok-ubah-baris"><td colspan="${uang ? 12 : 9}">
+            <form class="stok-ubah" data-form="ubahkeluar">
+              <input type="hidden" name="id" value="${esc(x.id)}">
+              <p class="k">EDIT BARANG KELUAR · ${esc(namaProdukRapi(x.produk))} ×${fN(x.jumlah)} · dari ${x.dari_order ? '#' + esc(x.dari_order) : '—'}</p>
+              <div class="baris">
+                <label>Tanggal kirim<input type="date" name="tgl" value="${esc(x.tgl || '')}" max="${hariIni()}" required></label>
+                <label>Nama pembeli<input name="pembeli" value="${esc(x.pembeli || '')}" required></label>
+                <label>Nomor HP<input name="telepon" inputmode="tel" value="${esc(x.telepon || '')}"></label>
+              </div>
+              <div class="baris">
+                <label>Alamat<input name="alamat" value="${esc(x.alamat || '')}"></label>
+                <label>Nomor resi<input name="resi" value="${esc(x.resi || '')}"></label>
+                <label>Penjualan masuk ke CS<select name="agen" required>
+                  ${[...new Set([x.agen, ...agen].filter(Boolean))].map(a => `<option value="${esc(a)}" ${a === x.agen ? 'selected' : ''}>${esc(a)}</option>`).join('')}
+                </select></label>
+              </div>
+              <div class="stok-aksi">
+                <button type="button" data-batal-ubah>Batal</button>
+                <button type="submit">Simpan perubahan</button>
+              </div>
+              <p class="note" style="margin:8px 0 0">Produk, jumlah, dan asal retur tidak bisa diubah di sini — hapus lalu catat ulang kalau salah.
+                Kalau resi diganti, status dan ongkir ditarik ulang dari Everpro.</p>
+            </form></td></tr>`;
           return `<tr>
             <td class="tgl">${sd(x.tgl)}</td>
             <td>${esc(namaProdukRapi(x.produk))}</td>
@@ -4216,7 +4251,7 @@
                 + '<td class="num uang">' + (x.ongkir ? fC(x.ongkir) : '—') + '</td>'
                 + '<td class="num uang" style="color:' + (((x.omzet||0)-(x.ongkir||0)) >= 0 ? 'var(--green)' : 'var(--red)')
                   + '">' + fC((x.omzet||0) - (x.ongkir||0)) + '</td>') : ''}
-            <td class="ctr"><button class="stok-hapus" data-hapus="keluar:${esc(x.id)}" title="Hapus catatan">&times;</button></td>
+            <td class="ctr" style="white-space:nowrap"><button class="stok-edit" data-ubah-keluar="${esc(x.id)}" title="Edit catatan">✎</button><button class="stok-hapus" data-hapus="keluar:${esc(x.id)}" title="Hapus catatan">&times;</button></td>
           </tr>`; }).join('')}</tbody></table></div></div>` : '';
 
     // ---- tabel barang masuk ----
@@ -6241,6 +6276,13 @@
     const data = Object.fromEntries(new FormData(f).entries());
     const tombol = f.querySelector('button[type="submit"]');
 
+    if (jenis === 'ubahkeluar') {
+      if (tombol) { tombol.disabled = true; tombol.textContent = 'Menyimpan…'; }
+      const hasil = await kirimStok('ubahkeluar', data);
+      if (hasil) { stokUbah = null; stokPesan = { jenis: 'ok', teks: 'Catatan barang keluar untuk ' + (hasil.pembeli || 'pembeli') + ' diperbarui.' }; }
+      await muatStok();
+      return;
+    }
     if (jenis === 'masukjogja') {
       if (tombol) { tombol.disabled = true; tombol.textContent = 'Menyimpan…'; }
       const hasil = await kirimStok('masuk', { sumber: 'jogja', produk: data.produk, jumlah: data.jumlah,
@@ -6442,6 +6484,9 @@
     if (c) { fCS = c.dataset.cs; render(); return; }
     const bb = e.target.closest('button[data-bonus-bulan]');
     if (bb) { bonusBulan = bb.dataset.bonusBulan; muatBonus(); render(); return; }
+    const ue = e.target.closest('button[data-ubah-keluar]');
+    if (ue) { stokUbah = ue.dataset.ubahKeluar; render(); return; }
+    if (e.target.closest('button[data-batal-ubah]')) { stokUbah = null; render(); return; }
     const ss = e.target.closest('button[data-stok-sumber]');
     if (ss) { stokSumber = ss.dataset.stokSumber; stokPratinjau = null; render(); return; }
     const ck = e.target.closest('button[data-kirim]');
