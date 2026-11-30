@@ -4127,7 +4127,11 @@
         <label>Catatan <span>opsional</span>
           <input name="alasan" placeholder="mis. stok lama di gudang Jogja"></label>
         ${uang ? `<label>Harga jual per unit <span>opsional</span>
-          <input name="harga" type="number" min="0" step="1000" placeholder="kosongkan = otomatis"></label>` : ''}
+          <input name="harga" type="number" min="0" step="1000" placeholder="kosongkan = otomatis"></label>
+        <label>HPP per unit <span>opsional</span>
+          <input name="hpp" type="number" min="0" step="1000" placeholder="kosongkan = otomatis"></label>
+        <label>GMV per unit <span>opsional</span>
+          <input name="gmv" type="number" min="0" step="1" placeholder="kosongkan = otomatis"></label>` : ''}
       </div>
       <button type="submit">Catat stok Jogja Drop Off</button>
       <p class="note" style="margin:9px 0 0">Untuk stok yang sudah ada di Jogja tanpa nomor order. Harga, HPP, dan GMV
@@ -6240,7 +6244,7 @@
     if (jenis === 'masukjogja') {
       if (tombol) { tombol.disabled = true; tombol.textContent = 'Menyimpan…'; }
       const hasil = await kirimStok('masuk', { sumber: 'jogja', produk: data.produk, jumlah: data.jumlah,
-        tgl: data.tgl, alasan: data.alasan, harga: data.harga || '' });
+        tgl: data.tgl, alasan: data.alasan, harga: data.harga || '', hpp: data.hpp || '', gmv: data.gmv || '' });
       if (hasil) stokPesan = { jenis: 'ok', teks: fN(hasil.unit) + ' ' + namaProdukRapi((hasil.produk[0] || {}).nama || '')
         + ' dicatat masuk sebagai stok Jogja Drop Off.' + (hasil.nilai_tebakan ? '' : ' Nilainya belum diketahui karena produk ini belum pernah masuk sebelumnya.') };
       await muatStok();
