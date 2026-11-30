@@ -4126,10 +4126,13 @@
       <div class="baris">
         <label>Catatan <span>opsional</span>
           <input name="alasan" placeholder="mis. stok lama di gudang Jogja"></label>
+        ${uang ? `<label>Harga jual per unit <span>opsional</span>
+          <input name="harga" type="number" min="0" step="1000" placeholder="kosongkan = otomatis"></label>` : ''}
       </div>
       <button type="submit">Catat stok Jogja Drop Off</button>
       <p class="note" style="margin:9px 0 0">Untuk stok yang sudah ada di Jogja tanpa nomor order. Harga, HPP, dan GMV
-        per unit diambil dari catatan masuk terakhir produk yang sama, supaya laba saat dikirim ulang tetap terhitung.</p>
+        per unit diambil dari catatan masuk terakhir produk yang sama, atau dari pesanan Globemerce terbaru kalau
+        produknya belum pernah masuk.</p>
     </form>`;
     const formMasuk = stokSumber === 'jogja' ? formJogja : `<form class="stok-kotak" data-form="cekorder">
       <p class="k">BARANG RETUR MASUK</p>${pilihSumber}
@@ -6237,7 +6240,7 @@
     if (jenis === 'masukjogja') {
       if (tombol) { tombol.disabled = true; tombol.textContent = 'Menyimpan…'; }
       const hasil = await kirimStok('masuk', { sumber: 'jogja', produk: data.produk, jumlah: data.jumlah,
-        tgl: data.tgl, alasan: data.alasan });
+        tgl: data.tgl, alasan: data.alasan, harga: data.harga || '' });
       if (hasil) stokPesan = { jenis: 'ok', teks: fN(hasil.unit) + ' ' + namaProdukRapi((hasil.produk[0] || {}).nama || '')
         + ' dicatat masuk sebagai stok Jogja Drop Off.' + (hasil.nilai_tebakan ? '' : ' Nilainya belum diketahui karena produk ini belum pernah masuk sebelumnya.') };
       await muatStok();
