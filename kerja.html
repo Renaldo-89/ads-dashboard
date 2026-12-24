@@ -3610,8 +3610,7 @@
   // Koreksi bonus manual, dipasang di bulan pemotongannya. Dipakai kalau bonus bulan
   // sebelumnya sudah telanjur dibayar ke CS yang salah. rp negatif = potongan.
   const KOREKSI_BONUS = [
-    { bulan: '2026-12', cs: 'ECHA', rp: -48000,
-      ket: 'Irwan S #2676448 (7 Nov) milik Intan: Erojan 3 box × Rp16.000' },
+    // contoh: { bulan: '2026-12', cs: 'ECHA', rp: -48000, ket: 'alasan singkat' },
   ];
 
   let bonusBulan = 'kini';            // 'kini' | 'lalu'
@@ -4106,7 +4105,7 @@
     const daftar = [...s].sort((a, b) => a.localeCompare(b));
     // Tujuan khusus ditaruh di bawah, dipisah, supaya tidak tertukar
     // dengan nama CS sungguhan saat dipilih buru-buru.
-    for (const k of AGEN_TANPA_PENJUALAN) if (!daftar.includes(k)) daftar.push(k);
+    for (const k of [AGEN_SENDIRI, ...AGEN_TANPA_PENJUALAN]) if (!daftar.includes(k)) daftar.push(k);
     return daftar;
   }
 
@@ -4360,12 +4359,15 @@
   // supaya total di halaman ini masih bisa dicocokkan dengan halaman Globemerce.
   const BUKAN_CS = { NANDA: 'order sendiri', DINDA: 'advertiser',
     'RENALDO ILHAM ZAMZAM': 'pemilik', NANA: 'bukan CS',
-    'KIRIM JOGJA': 'kirim internal' };
+    'KIRIM JOGJA': 'kirim internal', 'PENJUALAN SENDIRI': 'bukan CS' };
 
   // Tujuan pengiriman yang bukan penjualan. Stoknya tetap berkurang, tapi
   // tidak ada omzet, laba, maupun GMV yang tercatat, dan tidak masuk ke
   // penjualan CS mana pun.
   const AGEN_TANPA_PENJUALAN = new Set(['KIRIM JOGJA']);
+  // Dijual langsung oleh pemilik: omzet dan labanya tetap dihitung, tapi tidak
+  // masuk peringkat, target, bonus, atau daftar pelanggan CS mana pun.
+  const AGEN_SENDIRI = 'PENJUALAN SENDIRI';
   const tanpaPenjualan = agen => AGEN_TANPA_PENJUALAN.has(String(agen || '').trim().toUpperCase());
   const namaCS = n => {
     const t = String(n || '').trim();

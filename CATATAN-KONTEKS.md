@@ -84,9 +84,11 @@ Dashboard memanggil Worker             --> halaman Google Ads / Meta Ads
   supaya cocok dengan Globemerce; penjualannya terlihat di kolom **Omzet** pada Peringkat performa
   (halaman CS). Dihitung sebagai DVN biasa untuk bonus CS dan follow up. Pola nama produk jangan
   memakai `\b` karena garis bawah dianggap huruf.
-- **Koreksi bonus manual**: daftar `KOREKSI_BONUS` di `kerja.html` (bulan, cs, rp, ket). Dipakai kalau
-  bonus bulan sebelumnya sudah dibayar ke CS yang salah; potongannya tampil di bulan yang ditulis.
-  Pertama: Echa -Rp48.000 di Des 2026 (Irwan S #2676448, 7 Nov, sebenarnya milik Intan).
+- **Pesanan salah Sender**: `PINDAH_SENDER` di `worker.js` (nomor order -> Sender yang benar).
+  Pertama: #2676448 Irwan S (7 Nov) dari ECHA ke INTAN. Pelanggan, bonus, dan target ikut pindah.
+- **Koreksi bonus manual**: daftar `KOREKSI_BONUS` di `kerja.html` (bulan, cs, rp, ket), sekarang kosong.
+- **PENJUALAN SENDIRI**: pilihan CS di Barang keluar; omzet/laba dihitung, tidak masuk CS mana pun.
+  Beda dengan KIRIM JOGJA yang bukan penjualan sama sekali.
 - **Stok retur di daftar pelanggan CS**: barang keluar ikut tampil (label "Stok retur") dan ikut
   follow up lewat `pesananStokRetur`; resi sama digabung satu baris. KIRIM JOGJA tidak ikut.
   Untuk login CS, Worker (`?stok=data`) mengirim telepon, alamat, status, kelompok miliknya sendiri.
