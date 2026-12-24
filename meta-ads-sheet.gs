@@ -4,7 +4,7 @@
 // Properti Skrip > Tambah properti: nama META_TOKEN, nilai = access token.
 // Lalu jalankan fungsi pasangJadwal() sekali, dan jalankan tarikMeta() untuk uji.
 
-var AKUN_META = ['749921700453674', '348937270912208']; // SVO RENALDO 01 & 02
+var AKUN_META = ['749921700453674', '348937270912208', '1460223244612960']; // SVO RENALDO 01, 02 & 03
 var HARI_META = 35;
 var VERSI_API = 'v21.0';
 
@@ -32,7 +32,11 @@ function tarikMeta() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var jenisAksi = {};
 
+  var gagal = [];
+
+  // Satu akun gagal tidak menghentikan akun lain; error dilempar di akhir.
   AKUN_META.forEach(function (id) {
+    try {
     var url = 'https://graph.facebook.com/' + VERSI_API + '/act_' + id + '/insights'
       + '?level=campaign&time_increment=1&limit=500'
       + '&fields=account_id,account_name,campaign_name,spend,impressions,inline_link_clicks,actions,action_values'
@@ -64,8 +68,14 @@ function tarikMeta() {
     sh.clearContents();
     sh.getRange(1, 1, baris.length, baris[0].length).setValues(baris);
     Logger.log(tab + ': ' + (baris.length - 1) + ' baris');
+    } catch (e) {
+      var p = String(e.message).replace(/access_token=[^&\s]+/g, 'access_token=***');
+      gagal.push(p);
+      Logger.log('GAGAL ' + p);
+    }
   });
   Logger.log('Jenis aksi yang ditemukan: ' + Object.keys(jenisAksi).join(', '));
+  if (gagal.length) throw new Error(gagal.join(' | '));
 }
 
 // Jalankan sekali: membuat jadwal tarik tiap jam.

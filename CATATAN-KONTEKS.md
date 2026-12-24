@@ -52,7 +52,7 @@ Dashboard memanggil Worker             --> halaman Google Ads / Meta Ads
 | MY ADS (136-395-5915) | Google Ads | akun murtini.mr21@gmail.com (dibuka di Opera) |
 | ECHA ADS (537-689-5088) | Google Ads | script dibuat lewat akses Standar melidya |
 | ADS INTAN (508-148-9452) | Google Ads | diundang dari intanfebrii28@gmail.com; ada 2 script (melidya + intan), keduanya per jam, redundan tapi aman |
-| SVO RENALDO 01 (749921700453674) & 02 (348937270912208) | Meta | token di Properti Skrip Apps Script (`META_TOKEN`) |
+| SVO RENALDO 01 (749921700453674), 02 (348937270912208) & 03 (1460223244612960) | Meta | token di Properti Skrip Apps Script (`META_TOKEN`) |
 
 ### Menambah akun Google Ads baru
 
@@ -70,6 +70,9 @@ Dashboard memanggil Worker             --> halaman Google Ads / Meta Ads
 
 ### Meta
 
+- **Menambah akun Meta baru**: (1) beri akses akun itu ke "Conversions API System User" di
+  portofolio Meliglow, (2) tambahkan ID ke `AKUN_META` di Apps Script Sheet (akun Google
+  melidya) dan di `meta-ads-sheet.gs`, (3) jalankan `tarikMeta()`. Tidak otomatis.
 - API Meta Marketing v21.0 dari Apps Script di Sheet. Token dibuat lewat System User
   di Business Manager; app "Hiro Ads Reader" (use case Marketing API) dengan system
   user di-assign ke app. Untuk token baru: Properti Skrip > `META_TOKEN`, jalankan
