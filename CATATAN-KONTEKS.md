@@ -128,7 +128,7 @@ Dashboard memanggil Worker             --> halaman Google Ads / Meta Ads
 - **Bonus box CS** (9 Nov 2026): `BONUS_PRODUK` di `kerja.html`, tarif per box
   bertingkat per produk per CS per bulan (1-50 / 51-100 / 101+): DVN 10/12/15rb,
   Erojan 12/14/16rb, BLZ Pro 7/10/12rb, Novia 12/14/16rb, S-Glow 12/14/16rb.
-  Coffiy: Rp1.000 per sachet (datar), 1 box = 10 sachet = Rp10.000; kalau nama menyebut isi lain ("COFFIY 5s") itu yang dipakai; Coffiy PWP tidak dihitung.
+  Coffiy: Rp1.000 per sachet (datar), 1 box = 10 sachet = Rp10.000; kalau nama menyebut isi lain ("COFFIY 5s") itu yang dipakai; Coffiy PWP ikut dihitung (24 Des 2026: PWP dibayar pembeli, bukan hadiah), termasuk 5s yang hanya ada di `produk_tambahan`; yang harganya 0 tidak.
   Hanya paket terkirim (Everpro) yang dihitung, + stok retur terkirim; MELI ikut
   Lili. CS lihat kartunya sendiri (Bulan ini/Bulan lalu), admin lihat tabel semua CS.
 

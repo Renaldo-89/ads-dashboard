@@ -3597,7 +3597,7 @@
     { kode:'SGLOW',  label:'S-Glow',  pola:/s[\s\-_]?glow/i,    tarif:[12000, 14000, 16000] },
     // Coffiy dihitung per SACHET, tarif datar Rp1.000. 1 box = 10 sachet (Rp10.000).
     // Kalau nama produk menyebut isi lain ("COFFIY 5s" = 5 sachet), itu yang dipakai.
-    // Coffiy bonus PWP (hadiah) tidak ikut, karena bukan produk utama.
+    // Coffiy PWP ikut dihitung: itu tambahan yang dibayar pembeli (harga khusus), bukan hadiah.
     { kode:'COFFIY', label:'Coffiy',  pola:/coffi?y/i,          tarif:[1000, 1000, 1000], datar:true, satuan:'sachet',
       isi: nama => { const m = String(nama || '').match(/(\d+)\s*s(?![a-z])/i); return m ? Number(m[1]) : 10; } },
   ];
@@ -3641,9 +3641,6 @@
     const tambah = (agen, nama, jumlah, selesai) => {
       const t = String(agen || '').trim();
       if (!t || BUKAN_CS[t.toUpperCase()] || tanpaPenjualan(t)) return;
-      // Barang hadiah (PWP), mis. "INID-COFFIY 10s(PWP)_AUG/24", bukan closingan:
-      // di Globemerce kadang tetap ditandai produk utama, jadi disaring di sini.
-      if (/\(\s*pwp\s*\)|\bpwp\b/i.test(String(nama || ''))) return;
       const p = produkBonus(nama); if (!p) return;
       if (p.isi) jumlah = jumlah * p.isi(nama);
       const cs = namaCS(t);
@@ -3659,6 +3656,12 @@
       const kel = String((kir && kir.kelompok) || '');
       if (/^(retur|gagal|hilang|batal)$/.test(kel)) continue;   // tidak laku, tidak dihitung
       for (const p of (o.produk || [])) tambah(o.agen, p.nama, Number(p.jumlah) || 0, kel === 'terkirim');
+      // Coffiy 5s tidak pernah ditandai produk utama oleh Globemerce, jadi adanya di
+      // produk_tambahan. Yang harganya 0 berarti memang hadiah, tidak dihitung.
+      for (const p of (o.produk_tambahan || [])) {
+        const b = produkBonus(p.nama);
+        if (b && b.kode === 'COFFIY' && Number(p.harga) > 0) tambah(o.agen, p.nama, Number(p.jumlah) || 0, kel === 'terkirim');
+      }
     }
     for (const x of ((D.stok && D.stok.keluar) || [])) {
       const t = String(x.tgl || '');
