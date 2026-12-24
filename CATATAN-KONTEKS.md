@@ -87,6 +87,8 @@ Dashboard memanggil Worker             --> halaman Google Ads / Meta Ads
 - **Pesanan salah Sender**: `PINDAH_SENDER` di `worker.js` (nomor order -> Sender yang benar).
   Pertama: #2676448 Irwan S (7 Nov) dari ECHA ke INTAN. Pelanggan, bonus, dan target ikut pindah.
 - **Koreksi bonus manual**: daftar `KOREKSI_BONUS` di `kerja.html` (bulan, cs, rp, ket), sekarang kosong.
+- **Harga stok retur**: harga di pesanan Globemerce = total baris, bukan per unit; dibagi jumlahnya lewat
+  `satuanBarang` di `worker.js`. Catatan lama dibetulkan saat dibaca (`betulkanHarga`).
 - **PENJUALAN SENDIRI**: pilihan CS di Barang keluar; omzet/laba dihitung, tidak masuk CS mana pun.
   Beda dengan KIRIM JOGJA yang bukan penjualan sama sekali.
 - **Stok retur di daftar pelanggan CS**: barang keluar ikut tampil (label "Stok retur") dan ikut
