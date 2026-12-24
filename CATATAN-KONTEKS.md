@@ -85,7 +85,7 @@ Dashboard memanggil Worker             --> halaman Google Ads / Meta Ads
   (halaman CS). Dihitung sebagai DVN biasa untuk bonus CS dan follow up. Pola nama produk jangan
   memakai `\b` karena garis bawah dianggap huruf.
 - **Pesanan salah Sender**: `PINDAH_SENDER` di `worker.js` (nomor order -> Sender yang benar).
-  Pertama: #2676448 Irwan S (7 Nov) dari ECHA ke INTAN. Pelanggan, bonus, dan target ikut pindah.
+  Isi: #2676448 Irwan S (7 Nov) ECHA ke INTAN; #2711883 Raka (24 Nov) INTAN ke ECHA. Pelanggan, bonus, dan target ikut pindah.
 - **Koreksi bonus manual**: daftar `KOREKSI_BONUS` di `kerja.html` (bulan, cs, rp, ket), sekarang kosong.
 - **Harga stok retur**: harga di pesanan Globemerce = total baris, bukan per unit; dibagi jumlahnya lewat
   `satuanBarang` di `worker.js`. Catatan lama dibetulkan saat dibaca (`betulkanHarga`).
