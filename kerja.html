@@ -658,6 +658,9 @@
   .bn-ket { font-size:10.5px; color:var(--muted); }
   .bn-ket b { color:var(--ink-2); }
   .bn-tunggu { margin-top:4px; font-size:10.5px; font-weight:600; color:var(--amber-ink, var(--amber)); }
+  .bn-koreksi { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:10px;
+    padding:9px 12px; border:1px dashed var(--line); border-radius:10px; font-size:11.5px; color:var(--muted); }
+  .bn-koreksi b { white-space:nowrap; font-size:13px; }
   .bn-cs { display:grid; gap:12px; padding:16px; }
   .bn-orang { border:1px solid var(--line); border-radius:16px; padding:14px; background:var(--panel); }
   .bn-orang-kop { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
@@ -3178,9 +3181,10 @@
   // meleset paling jauh satu hari; +1 atau +3 keduanya turun ke sekitar 60%.
   const TRANSIT_PERKIRAAN = 2;
 
+  // Garis bawah dihitung huruf oleh \b, jadi \bdvn\b meleset pada "INDO DVN_REDEEM ADS".
   const PRODUK = [
     { kode:'COFFIY', pola:/coffi?y/i, label:'Coffiy',  bidang:null, lewati:true },
-    { kode:'DVN',    pola:/\bdvn\b/i, label:'DVN',     bidang:'kulit' },
+    { kode:'DVN',    pola:/(^|[^a-z0-9])dvn(?![a-z0-9])/i, label:'DVN',     bidang:'kulit' },
     { kode:'EROJAN', pola:/erojan/i,  label:'EROJAN',  bidang:'stamina' },
     { kode:'SGLOW',  pola:/s[\s\-_]?glow/i, label:'S-Glow', bidang:'kuku & rambut' },
     { kode:'NOVIA',  pola:/novia/i,   label:'Novia',   bidang:'kesehatan kewanitaan' },
@@ -3586,9 +3590,9 @@
   // termasuk kiriman ulang stok retur. MELI ikut Lili, RIANA ikut Intan.
   // Jumlah box = quantity produk utama di pesanan Globemerce.
   const BONUS_PRODUK = [
-    { kode:'DVN',    label:'DVN',     pola:/\bdvn\b/i,          tarif:[10000, 12000, 15000] },
+    { kode:'DVN',    label:'DVN',     pola:/(^|[^a-z0-9])dvn(?![a-z0-9])/i, tarif:[10000, 12000, 15000] },
     { kode:'EROJAN', label:'Erojan',  pola:/erojan/i,           tarif:[12000, 14000, 16000] },
-    { kode:'BLZ',    label:'BLZ Pro', pola:/lingzhi|\bblz\b/i,  tarif:[7000, 10000, 12000] },
+    { kode:'BLZ',    label:'BLZ Pro', pola:/lingzhi|(^|[^a-z0-9])blz(?![a-z0-9])/i,  tarif:[7000, 10000, 12000] },
     { kode:'NOVIA',  label:'Novia',   pola:/novia/i,            tarif:[12000, 14000, 16000] },
     { kode:'SGLOW',  label:'S-Glow',  pola:/s[\s\-_]?glow/i,    tarif:[12000, 14000, 16000] },
     // Coffiy dihitung per SACHET, tarif datar Rp1.000. 1 box = 10 sachet (Rp10.000).
@@ -3602,6 +3606,13 @@
     const t1 = Math.min(box, 50), t2 = Math.min(Math.max(box - 50, 0), 50), t3 = Math.max(box - 100, 0);
     return { rp: t1 * tarif[0] + t2 * tarif[1] + t3 * tarif[2], t1, t2, t3 };
   }
+
+  // Koreksi bonus manual, dipasang di bulan pemotongannya. Dipakai kalau bonus bulan
+  // sebelumnya sudah telanjur dibayar ke CS yang salah. rp negatif = potongan.
+  const KOREKSI_BONUS = [
+    { bulan: '2026-12', cs: 'ECHA', rp: -48000,
+      ket: 'Irwan S #2676448 (7 Nov) milik Intan: Erojan 3 box × Rp16.000' },
+  ];
 
   let bonusBulan = 'kini';            // 'kini' | 'lalu'
   const bonusData = new Map();        // 'YYYY-MM-DD|YYYY-MM-DD' -> { memuat, gagal, pesanan, kirim }
@@ -3665,11 +3676,21 @@
         h.total += b.rp;
       }
     }
+    for (const k of KOREKSI_BONUS) {
+      if (k.bulan !== r.from.slice(0, 7)) continue;
+      if (!hasil.has(k.cs)) hasil.set(k.cs, { per: {}, total: 0 });
+      const h = hasil.get(k.cs);
+      (h.koreksi || (h.koreksi = [])).push(k);
+      h.total += k.rp;
+    }
     return hasil;
   }
 
   const WARNA_BONUS = { DVN:'#EC4899', EROJAN:'#3B82F6', BLZ:'#8B5CF6', NOVIA:'#14B8A6', SGLOW:'#F59E0B', COFFIY:'#B45309' };
   const rbu = n => fN(n / 1000) + 'rb';
+  const barisKoreksi = h => ((h && h.koreksi) || []).map(k => `<div class="bn-koreksi">
+    <span>${k.rp < 0 ? 'Potongan' : 'Tambahan'} · ${esc(k.ket)}</span>
+    <b style="color:${k.rp < 0 ? 'var(--red-ink)' : 'var(--green-ink)'}">${k.rp < 0 ? '−' : '+'}${esc(fRp(Math.abs(k.rp)))}</b></div>`).join('');
 
   // Satu produk: jumlah, bonus, dan bar 3 tingkat (1-50 / 51-100 / 101+).
   function selBonus(p, b) {
@@ -3736,7 +3757,8 @@
     if (AKU.peran === 'cs') {
       const h = H.get(namaCS(AKU.agen)) || { per: {}, total: 0 };
       const tunggu = Object.values(h.per).some(b => b.tunggu);
-      const isi = `<div class="bn-grid">${BONUS_PRODUK.map(p => selBonus(p, h.per[p.kode])).join('')}</div>`;
+      const isi = `<div class="bn-grid">${BONUS_PRODUK.map(p => selBonus(p, h.per[p.kode])).join('')}</div>`
+        + (h.koreksi ? `<div style="padding:0 16px 16px">${barisKoreksi(h)}</div>` : '');
       return bungkus(isi, esc(fRp(h.total)),
         (tunggu ? 'Sebagian paket masih di perjalanan, bonusnya masuk setelah terkirim · ' : '') + aturan,
         lencanaFinal(statusFinal(r, [h])));
@@ -3752,7 +3774,7 @@
           <div><b>${esc(nama)}</b><span>${i === 0 ? 'Bonus terbesar' : fN(aktif.length) + ' produk'}</span></div>
           <em>${esc(fRp(h.total))}${lencanaFinal(statusFinal(r, [h]))}</em>
         </div>
-        <div class="bn-grid kecil">${aktif.map(p => selBonus(p, h.per[p.kode])).join('') || '<div class="bn-kosong">Belum ada box terkirim.</div>'}</div>
+        <div class="bn-grid kecil">${aktif.map(p => selBonus(p, h.per[p.kode])).join('') || '<div class="bn-kosong">Belum ada box terkirim.</div>'}</div>${barisKoreksi(h)}
       </div>`; }).join('')}</div>` : '<div class="bn-kosong">Belum ada box terkirim di bulan ini.</div>';
     return bungkus(isi, esc(fRp(totalSemua)), `total bonus semua CS · ${aturan}`,
       lencanaFinal(statusFinal(r, baris.map(([, h]) => h))));
@@ -3801,6 +3823,18 @@
     }
     fuData = { memuat: false, rentang: tanda, pesanan: daftar, kirim };
     render();
+  }
+
+  // Pesanan Globemerce ditambah kiriman dari stok retur, rentang yang sama.
+  function pesananFollowUp() {
+    if (!fuData) return [];
+    const r = rentangFollowUp();
+    const pk = new Map();
+    for (const x of (fuData.kirim || [])) {
+      if (dibatalkan(x)) continue;
+      for (const k of kunciKirim(x)) if (!pk.has(k)) pk.set(k, x);
+    }
+    return (fuData.pesanan || []).concat(pesananStokRetur(r.from, r.to, pk));
   }
 
   // Semua tugas dari pesanan yang boleh dilihat pengguna ini
@@ -3874,7 +3908,7 @@
       </div>
       ${buka ? `<div class="fu-isi">
         <div class="fu-baris"><b>Telepon</b><span>${o.telepon ? esc(o.telepon) : '—'}
-          &middot; order #${esc(o.no)} &middot; beli ${sd(o.tanggal)}
+          &middot; ${o._retur ? 'stok retur' : 'order #' + esc(o.no)} &middot; beli ${sd(o.tanggal)}
           &middot; diterima ${t.j.pasti ? '' : '&plusmn;'}${sd(t.j.terima)}
           &middot; habis ${sd(t.j.habis)}</span></div>
         <div class="fu-baris"><b>Tugas</b><ul>${t.tugas.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>
@@ -4342,6 +4376,40 @@
     + '<path d="M3 8.5l3.6 3 3.3-5.2a1.3 1.3 0 0 1 2.2 0l3.3 5.2 3.6-3c.9-.7 2.1.2 1.7 1.3l-2.5 7.4'
     + 'a1.4 1.4 0 0 1-1.3 1H5.1a1.4 1.4 0 0 1-1.3-1L1.3 9.8C.9 8.7 2.1 7.8 3 8.5Z"/></svg>';
 
+  // Barang keluar dari stok retur, dibentuk seperti pesanan supaya pembelinya ikut
+  // tampil di daftar pelanggan CS dan di follow up. Beberapa catatan dengan resi
+  // yang sama adalah satu paket, jadi digabung menjadi satu baris.
+  function pesananStokRetur(dari, sampai, pk) {
+    const perResi = new Map(), out = [];
+    for (const x of ((D.stok && D.stok.keluar) || [])) {
+      const t = String(x.tgl || '');
+      if (!t || (dari && t < dari) || (sampai && t > sampai)) continue;
+      const agen = String(x.agen || '').trim();
+      if (!agen || BUKAN_CS[agen.toUpperCase()] || tanpaPenjualan(agen)) continue;
+      const j = Math.max(0, Number(x.jumlah) || 0);
+      if (!j) continue;
+      const kunci = bersihResi(x.resi);
+      const ada = kunci && perResi.get(kunci);
+      if (ada && ada.agen === agen) {
+        ada.unit += j;
+        ada.produk.push({ nama: String(x.produk || ''), jumlah: j });
+        continue;
+      }
+      const o = { no: 'SR' + String(x.id || ''), _retur: true, tanggal: t, waktu: '', agen,
+        pembeli: x.pembeli || '', telepon: x.telepon || '', provinsi: String(x.alamat || '').slice(0, 40),
+        resi: x.resi || '', kurir: '', status: x.status || '', unit: j, jenis_pembeli: 'baru',
+        produk: [{ nama: String(x.produk || ''), jumlah: j }] };
+      let k = (pk && kunci) ? cari(pk, kunciPesanan({ resi: x.resi })) : null;
+      if (!k && x.kelompok) k = { status: x.status || x.kelompok, kelompok: x.kelompok, resi: x.resi, tanggal: t };
+      // Statusnya tidak ikut dikirim: jangan dianggap sudah sampai.
+      if (!k && kunci && x.kelompok === undefined) k = { status: 'Dalam proses', kelompok: 'proses', resi: x.resi, tanggal: t };
+      o._kirim = k;
+      if (kunci) perResi.set(kunci, o);
+      out.push(o);
+    }
+    return out;
+  }
+
   function rekapCS() {
     const pk = petaKirim();
     const m = new Map();
@@ -4357,10 +4425,11 @@
       }
       const nama = namaCS(asli);
       if (!m.has(nama)) m.set(nama, {
-        nama, order:0, gmv:0, baru:0, repeat:0, bermasalah:0, terkirim:0, dilacak:0, pesanan:[] });
+        nama, order:0, gmv:0, omzet:0, baru:0, repeat:0, bermasalah:0, terkirim:0, dilacak:0, pesanan:[] });
       const c = m.get(nama);
       c.order++;
       c.gmv += Number(o.pv) || 0;
+      c.omzet += Number(o.omzet) || 0;
       if (o.jenis_pembeli === 'repeat') c.repeat++; else c.baru++;
       const kir = cari(pk, kunciPesanan(o));
       if (kir) {
@@ -4369,6 +4438,21 @@
         else if (/terkirim/i.test(kir.kelompok || '')) c.terkirim++;
       }
       c.pesanan.push({ ...o, _kirim: kir });
+    }
+    // Pembeli yang dikirimi dari stok retur. Order dan GMV-nya sudah ditambahkan
+    // di peringkatTim, jadi di sini hanya daftar pelanggan dan status kirimnya.
+    const rk = rentangKini();
+    for (const o of (rk ? pesananStokRetur(rk.from, rk.to, pk) : [])) {
+      const nama = namaCS(o.agen);
+      if (!m.has(nama)) m.set(nama, {
+        nama, order:0, gmv:0, omzet:0, baru:0, repeat:0, bermasalah:0, terkirim:0, dilacak:0, pesanan:[] });
+      const c = m.get(nama);
+      if (o._kirim) {
+        c.dilacak++;
+        if (/retur|hilang|gagal/i.test(o._kirim.kelompok || '')) c.bermasalah++;
+        else if (/terkirim/i.test(o._kirim.kelompok || '')) c.terkirim++;
+      }
+      c.pesanan.push(o);
     }
     const daftar = [...m.values()].sort((a, b) => b.gmv - a.gmv || b.order - a.order);
     daftar.luar = [...luar.values()].sort((a, b) => b.n - a.n);
@@ -4387,11 +4471,12 @@
       if (!n || BUKAN_CS[n]) continue;
       const kunci = namaCS(x.agen);
       if (!gabung.has(kunci)) gabung.set(kunci, {
-        nama: kunci, asli: [], order: 0, gmv: 0, baru: 0, repeat: 0 });
+        nama: kunci, asli: [], order: 0, gmv: 0, omzet: 0, baru: 0, repeat: 0 });
       const a = gabung.get(kunci);
       a.asli.push(String(x.agen || '').trim());
       a.order  += Number(x.order) || 0;
       a.gmv    += Number(x.gmv) || 0;
+      a.omzet  += Number(x.omzet) || 0;
       a.baru   += Number(x.baru) || 0;
       a.repeat += Number(x.repeat) || 0;
     }
@@ -4403,10 +4488,11 @@
       if (!n || BUKAN_CS[n.toUpperCase()]) continue;
       const kunci = namaCS(n);
       if (!gabung.has(kunci)) gabung.set(kunci, {
-        nama: kunci, asli: [], order: 0, gmv: 0, baru: 0, repeat: 0 });
+        nama: kunci, asli: [], order: 0, gmv: 0, omzet: 0, baru: 0, repeat: 0 });
       const a = gabung.get(kunci);
       a.order += 1;
       a.gmv += Number(x.pv) || 0;
+      a.omzet += Number(x.revenue) || 0;
       a.retur = (a.retur || 0) + 1;
     }
     const baris = [...gabung.values()].sort((a, b) => b.gmv - a.gmv || b.order - a.order);
@@ -5292,10 +5378,10 @@
       </div>` : '';
 
     const peringkat = `<div class="sec"><h4>Peringkat performa</h4>
-        <span class="note">berdasarkan GMV point dari Globemerce</span></div>
+        <span class="note">urut berdasarkan GMV point dari Globemerce · produk redeem GMV-nya 0, penjualannya terlihat di Omzet</span></div>
       ${podium(R)}${catatan}
       <div class="panel tight"><div class="scroll-x"><table class="dt pesanan">
-        <thead><tr><th>Customer Service</th><th class="num">GMV</th><th class="num">Order</th>
+        <thead><tr><th>Customer Service</th><th class="num">GMV</th><th class="num">Omzet</th><th class="num">Order</th>
           <th class="num">Baru</th><th class="num">Repeat</th><th class="ctr">% Repeat</th>
           ${punyaKirim?'<th class="num">Bermasalah</th><th class="ctr">% Bermasalah</th>':''}</tr></thead>
         <tbody>${R.map((c, i) => {
@@ -5307,6 +5393,7 @@
             <td class="nama"><b>${medali ? '<span style="color:'+medali+'">#'+(i+1)+'</span> ' : ''}${esc(c.nama)}</b>
               <div class="track" style="margin-top:6px"><i style="width:${(c.gmv/maks*100).toFixed(1)}%;background:${medali||'var(--violet)'}"></i></div></td>
             <td class="num">${fN(Math.round(c.gmv))}</td>
+            <td class="num uang">${fC(c.omzet || 0)}</td>
             <td class="num">${fN(c.order)}</td>
             <td class="num">${fN(c.baru)}</td>
             <td class="num">${fN(c.repeat)}</td>
@@ -5330,7 +5417,9 @@
       const resi = o.resi && !/not\s*generated/i.test(String(o.resi)) ? o.resi : (k && k.resi) || null;
       return `<tr>
         <td class="tgl">${sd(o.tanggal)}<span>${o.waktu||''}</span></td>
-        <td class="no">#${esc(o.no)}</td>
+        <td class="no">${o._retur
+          ? `<span class="pill2" style="background:var(--amber-soft);color:var(--amber-ink)" title="${esc(o.produk.map(p => p.nama + ' ×' + p.jumlah).join(', '))}">Stok retur</span>`
+          : '#' + esc(o.no)}</td>
         <td class="nama">${esc(o.pembeli||'—')}
           ${fCS==='all'?'<br><span style="font-size:10px;color:var(--faint)">'+esc(o.agen||'—')+'</span>':''}</td>
         <td class="resi">${o.telepon ? esc(o.telepon) : '<span style="color:var(--faint)">—</span>'}</td>
@@ -5340,7 +5429,7 @@
         <td class="ctr">${k
           ? '<span class="pill2" style="background:'+ws+';color:'+wc+'">'+esc(k.status||'&mdash;')+'</span>'
           : '<span class="pill2" style="background:var(--line-2);color:var(--muted)">'+esc(o.status||'&mdash;')+'</span>'}</td>
-        ${adaOngkir?`<td class="num uang">${k?fC(Number(k.harga)||0):'&mdash;'}</td>`:''}
+        ${adaOngkir?`<td class="num uang">${k && k.harga !== undefined ? fC(Number(k.harga)||0) : '&mdash;'}</td>`:''}
       </tr>`;
     }).join('');
 
@@ -5356,7 +5445,7 @@
 
     // Follow-up memakai daftar dua bulan terakhir, bukan daftar periode di atas.
     const fu = AKU.peran === 'cs'
-      ? (fuData && fuData.memuat ? blokFollowUpMemuat() : blokFollowUp((fuData && fuData.pesanan) || []))
+      ? (fuData && fuData.memuat ? blokFollowUpMemuat() : blokFollowUp(pesananFollowUp()))
       : '';
     const smg = AKU.peran === 'cs' ? kartuSemangat() : '';
     return smg + blokTarget() + blokBonus() + fu + kartu + blokOngkir + peringkat + tabel;
