@@ -3436,16 +3436,18 @@
   };
 
   // ---------- target bonus bulanan CS ----------
-  // Target = jumlah order bulan lalu dinaikkan sekian persen. Order dihitung
-  // seperti peringkat CS: pesanan Globemerce (MELI ikut Lili, RIANA ikut Intan)
-  // ditambah kiriman ulang stok retur. Order retur/gagal kirim tetap dihitung.
-  // Selalu bulan berjalan vs bulan lalu, tidak mengikuti filter periode.
+  // Target = jumlah order SAMPAI bulan sebelumnya dinaikkan sekian persen.
+  // Aturan pemilik (24 Des 2026): yang dihitung hanya paket yang sudah diterima
+  // pembeli (Everpro terkirim). Gagal kirim, retur, hilang, dan batal tidak; yang
+  // masih di jalan menyusul begitu sampai. Berlaku untuk pencapaian dan patokannya.
+  // Kiriman stok retur ikut, dihitung per paket. MELI ikut Lili, RIANA ikut Intan.
+  // Tidak mengikuti filter periode, tapi ikut tombol Bulan ini / Bulan lalu di kartu
+  // bonus, karena paket akhir bulan baru sampai di bulan berikutnya.
   const TARGET_CS = {
     ECHA:  { naik: 0.35, hadiah: 500000 },
     Lili:  { naik: 0.40, hadiah: 500000 },
     Intan: { naik: 0.40, hadiah: 500000 },
   };
-  let targetData = null;   // { memuat, tanda, kini, lalu, timKini[], timLalu[], gagal }
 
   function rentangBulan(geser) {
     const n = new Date();
@@ -3454,31 +3456,31 @@
              to: iso(new Date(n.getFullYear(), n.getMonth() + geser + 1, 0)) };
   }
 
-  async function muatTarget() {
+  function muatTarget() {
     if (AKU.peran !== 'cs' && AKU.peran !== 'admin') return;
-    const kini = rentangBulan(0), lalu = rentangBulan(-1);
-    const tanda = kini.from + '|' + kini.to;
-    if (targetData && (targetData.memuat || targetData.tanda === tanda)) return;
-    targetData = { memuat: true, tanda };
-    const [a, b] = await Promise.all([
-      tarikSales('globemerce&cs=1', kini.from, kini.to).catch(() => null),
-      tarikSales('globemerce&cs=1', lalu.from, lalu.to).catch(() => null),
-    ]);
-    targetData = { memuat: false, tanda, kini, lalu, timKini: a || [], timLalu: b || [],
-      gagal: a === null || b === null };
-    render();
+    const g = bonusBulan === 'lalu' ? -1 : 0;
+    ambilDataBonus(rentangBulan(g));
+    ambilDataBonus(rentangBulan(g - 1));
   }
 
-  function orderPerCS(tim, r) {
+  // Map nama CS -> { sampai, jalan, gagal }, satuannya order/paket
+  function paketPerCS(r, data) {
+    const pk = new Map();
+    for (const x of data.kirim) for (const k of kunciKirim(x)) if (!pk.has(k)) pk.set(k, x);
     const m = new Map();
-    const tambah = (agen, n) => {
+    const tambah = (agen, kel) => {
       const t = String(agen || '').trim();
       if (!t || BUKAN_CS[t.toUpperCase()]) return;
       const k = namaCS(t);
-      m.set(k, (m.get(k) || 0) + n);
+      if (!m.has(k)) m.set(k, { sampai: 0, jalan: 0, gagal: 0 });
+      m.get(k)[kel === 'terkirim' ? 'sampai' : /^(retur|gagal|hilang|batal)$/.test(kel) ? 'gagal' : 'jalan']++;
     };
-    for (const x of (tim || [])) tambah(x.agen, Number(x.order) || 0);
-    for (const x of barisRetur(r.from, r.to)) tambah(x.agen, 1);
+    for (const o of data.pesanan) {
+      if (o.tanggal < r.from || o.tanggal > r.to || /cancel|batal/i.test(String(o.status || ''))) continue;
+      const kir = cari(pk, kunciPesanan(o));
+      tambah(o.agen, String((kir && kir.kelompok) || ''));
+    }
+    for (const o of pesananStokRetur(r.from, r.to, pk)) tambah(o.agen, String((o._kirim && o._kirim.kelompok) || ''));
     return m;
   }
 
@@ -3530,18 +3532,25 @@
 
   function kartuTarget(nama, ringkas) {
     const aturan = TARGET_CS[nama];
-    if (!aturan || !targetData) return '';
-    const kop = (ringkas ? '' : '') + 'TARGET BONUS · ' + BULAN_ID[new Date().getMonth()].toUpperCase();
+    if (!aturan) return '';
+    const mundur = bonusBulan === 'lalu';
+    const rKini = rentangBulan(mundur ? -1 : 0), rLalu = rentangBulan(mundur ? -2 : -1);
+    const dKini = bonusData.get(rKini.from + '|' + rKini.to), dLalu = bonusData.get(rLalu.from + '|' + rLalu.to);
+    const namaBulan = r => BULAN_ID[Number(r.from.slice(5, 7)) - 1];
+    const kop = 'TARGET BONUS · ' + namaBulan(rKini).toUpperCase();
     const pembuka = `<div class="tgt ${ringkas ? 'tgt-ringkas' : ''}`;
-    if (targetData.memuat) return `${pembuka}"><div class="tgt-isi"><div class="tgt-kop"><span class="tgt-titik"></span>${kop}</div>
+    if (!dKini || !dLalu || dKini.memuat || dLalu.memuat) return `${pembuka}"><div class="tgt-isi"><div class="tgt-kop"><span class="tgt-titik"></span>${kop}</div>
       ${ringkas ? `<div class="tgt-nama">${esc(nama)}</div>` : ''}<div class="tgt-kosong">Menghitung target…</div></div></div>`;
-    const lalu = orderPerCS(targetData.timLalu, targetData.lalu).get(nama) || 0;
-    const kini = orderPerCS(targetData.timKini, targetData.kini).get(nama) || 0;
-    const bulanLalu = BULAN_ID[(new Date().getMonth() + 11) % 12];
-    if (targetData.gagal || !lalu) return `${pembuka}"><div class="tgt-isi"><div class="tgt-kop"><span class="tgt-titik"></span>${kop}</div>
+    const gagalTarik = dKini.gagal || dLalu.gagal;
+    const kosongP = { sampai: 0, jalan: 0, gagal: 0 };
+    const lalu = (paketPerCS(rLalu, dLalu).get(nama) || kosongP).sampai;
+    const P = paketPerCS(rKini, dKini).get(nama) || kosongP;
+    const kini = P.sampai;
+    const bulanLalu = namaBulan(rLalu);
+    if (gagalTarik || !lalu) return `${pembuka}"><div class="tgt-isi"><div class="tgt-kop"><span class="tgt-titik"></span>${kop}</div>
       ${ringkas ? `<div class="tgt-nama">${esc(nama)}</div>` : ''}
-      <div class="tgt-kosong">${targetData.gagal ? 'Data Globemerce belum bisa ditarik, coba muat ulang.'
-        : 'Belum ada order di ' + bulanLalu + ', jadi target belum bisa dipatok.'}</div></div></div>`;
+      <div class="tgt-kosong">${gagalTarik ? 'Data Globemerce/Everpro belum bisa ditarik, coba muat ulang.'
+        : 'Belum ada paket sampai di ' + bulanLalu + ', jadi target belum bisa dipatok.'}</div></div></div>`;
     const target = Math.ceil(lalu * (1 + aturan.naik));
     const capai = kini >= target;
     const pct = Math.min(100, kini / target * 100);
@@ -3549,15 +3558,20 @@
     const akhir = new Date(n.getFullYear(), n.getMonth() + 1, 0).getDate();
     const sisaHari = akhir - n.getDate() + 1;
     const kurang = Math.max(0, target - kini);
-    const perHari = Math.ceil(kurang / Math.max(1, sisaHari));
-    const ket = capai
-      ? `<b>Target tercapai!</b> ${esc(fRp(aturan.hadiah))} sudah jadi milik${ringkas ? ' ' + esc(nama) : 'mu'}. ${bulanLalu} ${fN(lalu)} order → target ${fN(target)} (+${Math.round(aturan.naik * 100)}%).`
-      : `${bulanLalu} ${fN(lalu)} order → target <b>${fN(target)}</b> (+${Math.round(aturan.naik * 100)}%). Kurang <b>${fN(kurang)} order</b> · sekitar <b>${fN(perHari)}/hari</b> selama ${sisaHari} hari lagi.`;
+    const baru = Math.max(0, kurang - P.jalan);          // masih perlu order baru sebanyak ini
+    const perHari = Math.ceil(baru / Math.max(1, sisaHari));
+    const patokan = `${bulanLalu} ${fN(lalu)} order sampai → target <b>${fN(target)}</b> (+${Math.round(aturan.naik * 100)}%).`;
+    const rinci = `<br>🚚 ${fN(P.jalan)} masih di jalan · ❌ ${fN(P.gagal)} gagal/retur (tidak dihitung)`;
+    const ket = (capai
+      ? `<b>Target tercapai!</b> ${esc(fRp(aturan.hadiah))} sudah jadi milik${ringkas ? ' ' + esc(nama) : 'mu'}. ${patokan}`
+      : `${patokan} Kurang <b>${fN(kurang)} order sampai</b>` + (mundur ? '.'
+        : baru ? ` · perlu <b>${fN(baru)} order baru</b>, sekitar ${fN(perHari)}/hari selama ${sisaHari} hari lagi.`
+        : ' · cukup kalau semua yang di jalan diterima.')) + rinci;
     return `${pembuka}${capai ? ' capai' : ''}">
       <div class="tgt-isi">
         <div class="tgt-kop"><span class="tgt-titik"></span>${kop}</div>
         ${ringkas ? `<div class="tgt-nama">${esc(nama)}</div>` : ''}
-        <div class="tgt-angka"><b>${fN(kini)}</b><span>/ ${fN(target)} order</span><em>${Math.floor(pct)}%</em></div>
+        <div class="tgt-angka"><b>${fN(kini)}</b><span>/ ${fN(target)} order sampai</span><em>${Math.floor(pct)}%</em></div>
         <div class="tgt-bar"><div class="tgt-api" style="width:${Math.max(pct, 3).toFixed(1)}%"></div></div>
         <div class="tgt-ket">${ket}</div>
       </div>
@@ -3616,9 +3630,8 @@
   let bonusBulan = 'kini';            // 'kini' | 'lalu'
   const bonusData = new Map();        // 'YYYY-MM-DD|YYYY-MM-DD' -> { memuat, gagal, pesanan, kirim }
 
-  async function muatBonus() {
-    if (AKU.peran !== 'cs' && AKU.peran !== 'admin') return;
-    const r = rentangBulan(bonusBulan === 'lalu' ? -1 : 0);
+  // Satu bulan ditarik sekali, dipakai bersama oleh kartu bonus dan kartu target.
+  async function ambilDataBonus(r) {
     const k = r.from + '|' + r.to;
     if (bonusData.has(k)) return;
     bonusData.set(k, { memuat: true });
@@ -3631,6 +3644,11 @@
     bonusData.set(k, { memuat: false, gagal: pesanan === null || kirim === null,
       pesanan: pesanan || [], kirim: kirim || [] });
     render();
+  }
+
+  function muatBonus() {
+    if (AKU.peran !== 'cs' && AKU.peran !== 'admin') return;
+    ambilDataBonus(rentangBulan(bonusBulan === 'lalu' ? -1 : 0));
   }
 
   // Map nama CS -> { per: {kode: {box, tunggu}}, total }
@@ -6577,7 +6595,7 @@
     const c = e.target.closest('button[data-cs]');
     if (c) { fCS = c.dataset.cs; render(); return; }
     const bb = e.target.closest('button[data-bonus-bulan]');
-    if (bb) { bonusBulan = bb.dataset.bonusBulan; muatBonus(); render(); return; }
+    if (bb) { bonusBulan = bb.dataset.bonusBulan; muatTarget(); muatBonus(); render(); return; }
     const ue = e.target.closest('button[data-ubah-keluar]');
     if (ue) { stokUbah = ue.dataset.ubahKeluar; render(); return; }
     if (e.target.closest('button[data-batal-ubah]')) { stokUbah = null; render(); return; }
