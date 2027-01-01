@@ -119,8 +119,8 @@ Dashboard memanggil Worker             --> halaman Google Ads / Meta Ads
   ECHA +35%, Lili +40%, Intan +40% dari order SAMPAI bulan sebelumnya, hadiah Rp500.000.
   Aturan pemilik 24 Des 2026: hanya paket yang sudah diterima pembeli yang dihitung (Globemerce +
   stok retur per paket); gagal kirim, retur, hilang, batal tidak, yang di jalan menyusul. Sama
-  dengan bonus per box. Tidak ikut filter periode, ikut tombol Bulan ini / Bulan lalu di kartu
-  bonus. CS melihat kartunya sendiri, admin ketiganya. Ubah persen/hadiah cukup di `TARGET_CS`.
+  dengan bonus per box. Kartu target dan
+  bonus mengikuti bulan di filter atas (`bulanAktif`); kartu target tidak tampil sebelum Nov 2026. CS melihat kartunya sendiri, admin ketiganya. Ubah persen/hadiah cukup di `TARGET_CS`.
 
 - **Filter status kirim** di daftar pelanggan menu Customer Service (2 Nov 2026):
   Semua status / Dikirim (bayar, pickup, proses) / Selesai (terkirim) /
